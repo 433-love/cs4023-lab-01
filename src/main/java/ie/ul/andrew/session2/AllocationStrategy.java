@@ -20,8 +20,7 @@ public class AllocationStrategy {
      */
     public int firstFit(List<Integer> memoryHoles, int processSize) {
         for (int i = 0; i < memoryHoles.size(); i++) {
-            // TODO: There is a bug here, fix it
-            if (memoryHoles.get(i) <= processSize) {
+            if (memoryHoles.get(i) >= processSize) {
                 return i;
             }
         }
@@ -34,7 +33,15 @@ public class AllocationStrategy {
     public int bestFit(List<Integer> memoryHoles, int processSize) {
         int bestFitIndex = -1;
 
-        // TODO: Add your code to complete bestFit
+        for (int i = 0; i < memoryHoles.size(); i++) {
+            int size = memoryHoles.get(i);
+            if (size < processSize) {
+                continue;
+            }
+            if (bestFitIndex == -1 || size < memoryHoles.get(bestFitIndex)) {
+                bestFitIndex = i;
+            }
+        }
 
         return bestFitIndex;
     }
@@ -45,7 +52,15 @@ public class AllocationStrategy {
     public int worstFit(List<Integer> memoryHoles, int processSize) {
         int worstFitIndex = -1;
 
-        // TODO: Add your code here to complete the worstFit
+        for (int i = 0; i < memoryHoles.size(); i++) {
+            int size = memoryHoles.get(i);
+            if (size < processSize) {
+                continue;
+            }
+            if (worstFitIndex == -1 || size > memoryHoles.get(worstFitIndex)) {
+                worstFitIndex = i;
+            }
+        }
 
         return worstFitIndex;
     }
