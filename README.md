@@ -73,6 +73,12 @@ The CPU has only **one** pair of base and limit registers, but many processes. T
 2. In `Cpu`, the registers are `private`, and only `contextSwitch` (the kernel) sets them. Slide 6 says the instructions that load base and limit are **privileged**. What could a user program do if it could load them itself?
 3. `Cpu` adds the base to every address *while the program runs*. Slide 12 calls this **execution-time binding**. Because of it, the kernel can move a running process to another part of memory. Apart from copying the process's memory, what else would the kernel need to change?
 
+> **Answers**
+>
+> 1. Logical address 50 maps to physical address **2050** (2000 + 50). The valid logical addresses are 0–99, so address 100 triggers a trap.
+> 2. A program could change its base and limit to read or overwrite memory belonging to another process or the kernel.
+> 3. The kernel must update the base in the process's PCB. If the process is running, it must also reload the CPU's base register. The limit stays the same because the size of the allocation has not changed.
+
 ### Stretch
 
 Add a method `relocate(String name, int newBase)` to `Cpu` that moves a process to a new base. Think about what must also happen if that process is the one running right now. Write a test for it.
@@ -107,15 +113,21 @@ The holes are **100, 500, 200, 400, 600** (in address order). Starting from that
 
 | Request | First Fit | Best Fit | Worst Fit |
 |---|---|---|---|
-| 150 | | | |
-| 450 | | | |
-| 600 | | | |
-| 50 | | | |
+| 150 | 500 | 200 | 600 |
+| 450 | 500 | 500 | 600 |
+| 600 | 600 | 600 | 600 |
+| 50 | 100 | 100 | 600 |
 
 ### Checkpoint 2 (5 min)
 1. Why is First Fit generally faster than Best Fit or Worst Fit?
 2. Best Fit leaves the smallest leftover hole and Worst Fit leaves the largest. What is each one hoping to achieve?
 3. Slide 20 claims that First Fit and Best Fit beat Worst Fit for storage use. **Write down whether you believe it**: you will test the claim in Session 4.
+
+> **Answers**
+>
+> 1. First Fit stops as soon as a hole fits. For a request of 150, it checks just 100 and 500. Best Fit and Worst Fit scan all five holes because the list is in address order.
+> 2. Best Fit aims to preserve larger holes for future requests. Worst Fit aims to leave a remainder large enough for another process to use.
+> 3. I expect the claim to hold on average. For example, if a request for 50 is followed by one for 600, First Fit and Best Fit use the 100-unit hole first and can still satisfy the second request. Worst Fit reduces the 600-unit hole to 550, so the second request fails.
 
 ### Stretch
 If two holes are equally good, which index does your `bestFit` return? Write a test that pins this down.
@@ -160,6 +172,12 @@ Two blocks touch when one's `end()` equals the other's `start()`.
 2. You allocate four blocks from an empty memory and then free all four, in any order. How many holes should be left? Which test checks this?
 3. Without merging, what would go wrong after a process exits?
 
+> **Answers**
+>
+> 1. In address order, only the entries immediately before and after the newly freed block can touch it. Checking those two neighbours is enough to merge in both directions.
+> 2. One hole should cover the entire memory. `freeingEverythingInAnyOrderGivesOneHole` in `AllocatorTest` checks this.
+> 3. The allocator would treat adjacent free blocks as separate holes. For example, a request for 250 would fail even if two adjacent holes of 100 and 200 formed a continuous region of 300 units.
+
 ### Stretch
 Write a method that prints a memory map, such as `[0-99 used][100-199 free][200-999 free]`. Would `[100-199 free][200-999 free]` ever appear once your merging works?
 
@@ -178,11 +196,19 @@ Some requests fail even though enough memory is free **in total**, because it is
 1. **Before you run it, predict:** which strategy will fail the fewest requests? Which will use memory best?
 2. Run `Experiment.main` (the green arrow next to `main`). Copy the first table here:
 
+**Prediction**
+
+Best Fit should fail the fewest requests and have the highest average memory use because it keeps larger holes available for later requests.
+
+**Results for `SEED = 16`**
+
+All three strategies received the same 204 allocation requests over 400 steps.
+
 | Strategy | Failed | Failed, enough free in total | Avg memory used |
 |---|---|---|---|
-| FIRST_FIT | | | |
-| BEST_FIT | | | |
-| WORST_FIT | | | |
+| FIRST_FIT | 29 | 28 | 62.4% |
+| BEST_FIT | 27 | 21 | 63.7% |
+| WORST_FIT | 38 | 36 | 59.1% |
 
 (The "Holes looked at" column shows 0.00 until Session 5.)
 
@@ -191,10 +217,48 @@ Some requests fail even though enough memory is free **in total**, because it is
 2. Look at the second table, the average over 200 workloads. Rank the three strategies by **Failed**, then by **Avg memory used**. Does that agree with slide 20?
 3. Try `MAX_REQUEST = 300`, then put it back to 200 and try `BUSY = 12`. Change only one setting at a time. Does the ranking in the **second** table stay the same?
 
+**1. Failed requests by seed**
+
+| Seed | First Fit | Best Fit | Worst Fit |
+|---|---:|---:|---:|
+| 2 | 36 | 39 | 42 |
+| 3 | 30 | 30 | 32 |
+| 4 | 35 | 32 | 35 |
+| 16 | 29 | 27 | 38 |
+
+First Fit had the fewest failures at seed 2. It tied with Best Fit at seed 3, and Best Fit won at seeds 4 and 16. Worst Fit had the most failures in each run, sharing last place with First Fit at seed 4.
+
+**2. Averages over 200 workloads (seeds 1–200) with the default settings**
+
+| Strategy | Failed | Failed, enough free in total | Avg memory used |
+|---|---:|---:|---:|
+| Best Fit | 31.0 | 25.1 | 62.9% |
+| First Fit | 33.3 | 28.4 | 61.8% |
+| Worst Fit | 36.9 | 34.0 | 59.3% |
+
+Best Fit had the fewest failures and the highest memory use. First Fit ranked second on both measures, and Worst Fit ranked last. This supports the storage utilisation claim on slide 20. Session 5 measures search cost.
+
+**3. Changing one setting at a time**
+
+Each cell gives the mean number of failed requests and the mean percentage of memory used across the same 200 seeds.
+
+| Settings | First Fit | Best Fit | Worst Fit |
+|---|---:|---:|---:|
+| `MAX_REQUEST = 300`, `BUSY = 8` | 67.1 / 64.3% | 66.1 / 65.9% | 69.2 / 62.3% |
+| `MAX_REQUEST = 200`, `BUSY = 12` | 65.0 / 69.3% | 63.8 / 71.0% | 68.3 / 66.3% |
+
+Both changes increased the average number of failures for all three strategies. The rankings stayed the same for both measures.
+
 ### Checkpoint 4 (5 min)
 1. In the averaged table, which strategy failed the most requests and used memory the worst? Why might Worst Fit's idea of leaving large leftover holes not work out?
 2. The "failed, enough free in total" requests are an example of **external fragmentation**, which the next lecture covers (slides 21–22). Which strategy suffers from it most?
 3. Why can a single run be misleading?
+
+> **Answers**
+>
+> 1. Worst Fit averaged **36.9 failures** and **59.3% memory use**. Repeatedly splitting the largest hole can leave several smaller holes, so a later large request may have nowhere to go.
+> 2. Worst Fit suffered most from external fragmentation. On average, it failed **34.0** requests despite having enough free memory in total, compared with **28.4** for First Fit and **25.1** for Best Fit.
+> 3. The order of arrivals and exits changes the sizes and locations of the holes. Seed 2 alone would suggest that First Fit fails the fewest requests, but Best Fit had fewer failures on average over 200 workloads.
 
 ### Stretch
 Add a column to the results: the number of holes at the end of the run. Does the strategy with the most failures also leave the most holes?

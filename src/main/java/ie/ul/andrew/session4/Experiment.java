@@ -68,6 +68,9 @@ public class Experiment {
                     failed++;
                     // TODO (Task 4.1): the request failed. If there was enough free memory in TOTAL,
                     // just not in one piece, also count it in failedButEnoughFree.
+                    if (memory.totalFree() >= r.size()) {
+                        failedButEnoughFree++;
+                    }
 
                 } else {
                     startOf.put(r.process(), start);
