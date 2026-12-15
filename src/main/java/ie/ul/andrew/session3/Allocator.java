@@ -51,7 +51,14 @@ public class Allocator {
         //  - If the request fits exactly, remove the hole from the list.
         //  - Record the new block in `allocated` (start -> size) and return its start address.
 
-        return -1; // replace this line with your code
+        int start = hole.start();
+        if (size == hole.size()) {
+            holes.remove(index);
+        } else {
+            holes.set(index, new Hole(start + size, hole.size() - size));
+        }
+        allocated.put(start, size);
+        return start;
     }
 
     /**
@@ -78,6 +85,29 @@ public class Allocator {
         //     merge those two as well.
         //  Hint: a Hole is immutable, so "merging" means replacing two holes with one new Hole.
 
+        int index = 0;
+        while (index < holes.size() && holes.get(index).start() < freed.start()) {
+            index++;
+        }
+        holes.add(index, freed);
+
+        // Merge right first so the freed block stays at the same index for the left check.
+        mergeWithNext(index);
+        if (index > 0) {
+            mergeWithNext(index - 1);
+        }
+    }
+
+    private void mergeWithNext(int index) {
+        if (index + 1 >= holes.size()) {
+            return;
+        }
+        Hole left = holes.get(index);
+        Hole right = holes.get(index + 1);
+        if (left.end() == right.start()) {
+            holes.set(index, new Hole(left.start(), left.size() + right.size()));
+            holes.remove(index + 1);
+        }
     }
 
     /** Uses your Session 2 strategies to pick a hole. Returns its index, or -1. */
