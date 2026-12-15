@@ -36,8 +36,8 @@ public class Cpu {
         if (pcb == null) {
             throw new IllegalArgumentException("No such process: " + name);
         }
-        // TODO: load the process's base and limit from its PCB into the CPU's registers.
-
+        baseRegister = pcb.base();
+        limitRegister = pcb.limit();
         running = name;
     }
 
@@ -47,9 +47,7 @@ public class Cpu {
      * @throws MemoryManager.AddressOutOfRangeException if the address is outside the running process's memory.
      */
     public int access(int logicalAddress) throws MemoryManager.AddressOutOfRangeException {
-        // TODO: translate the address with the MMU, using the CPU's current registers.
-
-        return -1; // replace this line with your code
+        return mmu.translate(logicalAddress, baseRegister, limitRegister);
     }
 
     public String running() {

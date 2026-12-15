@@ -16,14 +16,12 @@ public class MemoryManager {
     public int translate(int logicalAddress, int baseRegister, int limitRegister)
             throws AddressOutOfRangeException {
 
-        // TODO Step 1: Check if the logical address is within the bounds (0 <= address < limit).
+        if (logicalAddress < 0 || logicalAddress >= limitRegister) {
+            throw new AddressOutOfRangeException(
+                    "Logical address " + logicalAddress + " is outside [0, " + limitRegister + ")");
+        }
 
-        // TODO Step 2: If invalid, throw an AddressOutOfRangeException.
-
-        // TODO Step 3: If valid, calculate and return the corresponding physical address.
-        // Physical Address = Base Register + Logical Address
-
-        return -1; // replace this line with your code
+        return baseRegister + logicalAddress;
     }
 
     /** Thrown when a process touches memory outside its own space: the "trap" on slide 6. */
